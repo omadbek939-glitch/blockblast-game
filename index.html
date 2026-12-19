@@ -2,147 +2,317 @@
 <html lang="uz">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Block Blast</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Subway Surf</title>
   <style>
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; padding: 0; touch-action: none; }
     body {
-      margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
       background: #0f172a;
-      color: #f8fafc;
+      color: #fff;
+      font-family: system-ui, -apple-system, sans-serif;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       min-height: 100vh;
-      padding: 16px;
+      overflow: hidden;
     }
-    h1 { margin: 0 0 6px; font-size: 26px; }
-    #score { margin-bottom: 14px; font-size: 18px; color: #38bdf8; font-weight: 700; }
-    #board {
-      display: grid;
-      grid-template-columns: repeat(8, 40px);
-      gap: 4px;
-      background: #1e293b;
-      padding: 8px;
-      border-radius: 12px;
-    }
-    .cell {
-      width: 40px;
-      height: 40px;
-      background: #334155;
-      border-radius: 6px;
-      cursor: pointer;
-      transition: transform 0.08s ease;
-    }
-    .cell:hover { transform: scale(1.04); }
-    .filled { background: #38bdf8; }
-    .row-actions {
+    .hud {
+      width: min(420px, 96vw);
       display: flex;
-      gap: 10px;
-      margin-top: 14px;
-    }
-    button {
-      padding: 10px 16px;
-      border: 0;
-      border-radius: 8px;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: #1e293b;
+      border-radius: 12px 12px 0 0;
       font-weight: 700;
+      font-size: 15px;
+    }
+    canvas {
+      width: min(420px, 96vw);
+      height: min(640px, 78vh);
+      background: #1e293b;
+      border-radius: 0 0 12px 12px;
+      display: block;
+    }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.85);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      text-align: center;
+      padding: 20px;
+    }
+    .overlay.show { display: flex; }
+    button {
+      background: #22c55e;
+      color: #052e16;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 800;
       cursor: pointer;
     }
-    #reset-btn { background: #e2e8f0; color: #0f172a; }
-    #score-btn { background: #22c55e; color: #052e16; }
-    #status { margin-top: 10px; font-size: 14px; color: #cbd5e1; min-height: 20px; }
+    .status { font-size: 13px; color: #cbd5e1; }
   </style>
 </head>
 <body>
-  <h1>Block Blast</h1>
-  <div id="score">Ball: 0</div>
-  <div id="board"></div>
-  <div class="row-actions">
-    <button id="reset-btn" onclick="resetGame()">Qayta boshlash</button>
-    <button id="score-btn" onclick="sendScore()">Natijani yuborish</button>
+  <div class="hud">
+    <div>Ball: <span id="score">0</span></div>
+    <div>Tanga: <span id="coins">0</span></div>
+    <div>Rekord: <span id="best">0</span></div>
   </div>
-  <div id="status"></div>
+  <canvas id="game" width="420" height="640"></canvas>
+
+  <div class="overlay" id="over">
+    <h2>O‘yin tugadi</h2>
+    <p>Yakuniy ball: <strong id="finalScore">0</strong></p>
+    <p class="status" id="syncStatus"></p>
+    <button id="restart">Qayta o‘ynash</button>
+  </div>
 
   <script>
-    const size = 8;
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const coinsEl = document.getElementById("coins");
+    const bestEl = document.getElementById("best");
+    const overEl = document.getElementById("over");
+    const finalScoreEl = document.getElementById("finalScore");
+    const syncStatusEl = document.getElementById("syncStatus");
+
+    const qs = new URLSearchParams(location.search);
+    const scoreApi = qs.get("api") || "";
+    const userId = qs.get("user_id") || "";
+    const chatId = qs.get("chat_id") || "";
+    const messageId = qs.get("message_id") || "";
+    const inlineMessageId = qs.get("inline_message_id") || "";
+
+    const lanes = [70, 210, 350];
+    let lane = 1;
+    let playerY = 520;
+    let vy = 0;
+    let jumping = false;
+    let speed = 5.5;
     let score = 0;
-    let grid = Array.from({ length: size }, () => Array(size).fill(0));
-    const board = document.getElementById("board");
-    const statusEl = document.getElementById("status");
+    let coins = 0;
+    let best = Number(localStorage.getItem("subway_best") || 0);
+    let obstacles = [];
+    let coinList = [];
+    let frame = 0;
+    let running = true;
+    let scoreSent = false;
 
-    function render() {
-      board.innerHTML = "";
-      for (let r = 0; r < size; r++) {
-        for (let c = 0; c < size; c++) {
-          const div = document.createElement("div");
-          div.className = "cell" + (grid[r][c] ? " filled" : "");
-          div.onclick = () => placeBlock(r, c);
-          board.appendChild(div);
-        }
-      }
-      document.getElementById("score").textContent = "Ball: " + score;
-    }
-
-    function placeBlock(r, c) {
-      if (grid[r][c]) return;
-      grid[r][c] = 1;
-      score += 10;
-      clearLines();
-      render();
-    }
-
-    function clearLines() {
-      for (let r = 0; r < size; r++) {
-        if (grid[r].every(v => v === 1)) {
-          grid[r].fill(0);
-          score += 80;
-          statusEl.textContent = "Qator tozalandi! +80";
-        }
-      }
-      for (let c = 0; c < size; c++) {
-        if (grid.every(row => row[c] === 1)) {
-          for (let r = 0; r < size; r++) grid[r][c] = 0;
-          score += 80;
-          statusEl.textContent = "Ustun tozalandi! +80";
-        }
-      }
-    }
+    bestEl.textContent = best;
 
     function resetGame() {
+      lane = 1;
+      playerY = 520;
+      vy = 0;
+      jumping = false;
+      speed = 5.5;
       score = 0;
-      grid = Array.from({ length: size }, () => Array(size).fill(0));
-      statusEl.textContent = "O'yin yangilandi.";
-      render();
+      coins = 0;
+      obstacles = [];
+      coinList = [];
+      frame = 0;
+      running = true;
+      scoreSent = false;
+      overEl.classList.remove("show");
+      syncStatusEl.textContent = "";
     }
 
-    async function sendScore() {
-      const params = new URLSearchParams(location.search);
-      const apiUrl = params.get("api");
-      if (!apiUrl) {
-        statusEl.textContent = "Mahalliy/GitHub Pages rejimi: ball " + score;
-        return;
+    function jump() {
+      if (!jumping && running) {
+        vy = -13.5;
+        jumping = true;
       }
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (!running) return;
+      if (e.key === "ArrowLeft" || e.key === "a") lane = Math.max(0, lane - 1);
+      if (e.key === "ArrowRight" || e.key === "d") lane = Math.min(2, lane + 1);
+      if (e.key === "ArrowUp" || e.key === "w" || e.key === " ") jump();
+    });
+
+    let touchStartX = 0, touchStartY = 0;
+    canvas.addEventListener("touchstart", (e) => {
+      const t = e.touches[0];
+      touchStartX = t.clientX;
+      touchStartY = t.clientY;
+    }, { passive: true });
+
+    canvas.addEventListener("touchend", (e) => {
+      if (!running) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - touchStartX;
+      const dy = t.clientY - touchStartY;
+      if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 24) {
+        lane = dx < 0 ? Math.max(0, lane - 1) : Math.min(2, lane + 1);
+      } else if (dy < -28) {
+        jump();
+      }
+    }, { passive: true });
+
+    document.getElementById("restart").addEventListener("click", resetGame);
+
+    async function sendScoreToBot(finalScore) {
+      if (!scoreApi || !userId || scoreSent) return;
+      scoreSent = true;
+      syncStatusEl.textContent = "Ball Telegram’ga yuborilyapti...";
       try {
-        await fetch(apiUrl, {
+        const res = await fetch(scoreApi, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "ngrok-skip-browser-warning": "true"
+          },
           body: JSON.stringify({
-            user_id: params.get("user_id"),
-            chat_id: params.get("chat_id"),
-            message_id: params.get("message_id"),
-            inline_message_id: params.get("inline_message_id"),
-            score
+            user_id: userId,
+            chat_id: chatId,
+            message_id: messageId,
+            inline_message_id: inlineMessageId,
+            score: finalScore
           })
         });
-        statusEl.textContent = "Ball botga yuborildi: " + score;
+        const data = await res.json();
+        syncStatusEl.textContent = data.ok ? "Rekord Telegram’ga saqlandi!" : "Ball yuborildi (tekshiring).";
       } catch {
-        statusEl.textContent = "Yuborishda xato bo'ldi.";
+        syncStatusEl.textContent = "Server bilan bog‘lanib bo‘lmadi.";
       }
     }
 
-    render();
+    function spawnEntities() {
+      if (frame % 68 === 0) {
+        const obsLane = Math.floor(Math.random() * 3);
+        obstacles.push({ lane: obsLane, y: -90, w: 68, h: 90 });
+      }
+      if (frame % 36 === 0) {
+        const coinLane = Math.floor(Math.random() * 3);
+        coinList.push({ lane: coinLane, y: -30, r: 14 });
+      }
+    }
+
+    function update() {
+      if (!running) return;
+      frame++;
+      speed = Math.min(13, 5.5 + frame * 0.0022);
+      score += 0.25;
+
+      if (jumping) {
+        playerY += vy;
+        vy += 0.72;
+        if (playerY >= 520) {
+          playerY = 520;
+          vy = 0;
+          jumping = false;
+        }
+      }
+
+      spawnEntities();
+
+      const px = lanes[lane];
+      const pw = 46;
+      const ph = 64;
+
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const o = obstacles[i];
+        o.y += speed;
+        const ox = lanes[o.lane];
+        const hitX = Math.abs(px - ox) < (pw + o.w) * 0.42;
+        const hitY = playerY + ph > o.y + 8 && playerY < o.y + o.h - 8;
+        if (hitX && hitY && !jumping) {
+          running = false;
+          const finalScore = Math.floor(score);
+          if (finalScore > best) {
+            best = finalScore;
+            localStorage.setItem("subway_best", String(best));
+          }
+          bestEl.textContent = best;
+          finalScoreEl.textContent = finalScore;
+          overEl.classList.add("show");
+          sendScoreToBot(finalScore);
+        }
+        if (o.y > canvas.height + 120) obstacles.splice(i, 1);
+      }
+
+      for (let i = coinList.length - 1; i >= 0; i--) {
+        const c = coinList[i];
+        c.y += speed;
+        const cx = lanes[c.lane];
+        if (Math.abs(px - cx) < 38 && Math.abs((playerY + 32) - c.y) < 42) {
+          coins++;
+          score += 15;
+          coinList.splice(i, 1);
+          continue;
+        }
+        if (c.y > canvas.height + 60) coinList.splice(i, 1);
+      }
+
+      scoreEl.textContent = Math.floor(score);
+      coinsEl.textContent = coins;
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Yo‘laklar
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(24, 0, canvas.width - 48, canvas.height);
+
+      ctx.strokeStyle = "#94a3b8";
+      ctx.setLineDash([22, 18]);
+      ctx.lineWidth = 3;
+      [140, 280].forEach((x) => {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+
+      // Tangalar
+      coinList.forEach((c) => {
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(lanes[c.lane], c.y, c.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Poyezd/to‘siqlar
+      obstacles.forEach((o) => {
+        const x = lanes[o.lane] - o.w / 2;
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.roundRect(x, o.y, o.w, o.h, 10);
+        ctx.fill();
+        ctx.fillStyle = "#fee2e2";
+        ctx.fillRect(x + 10, o.y + 12, o.w - 20, 18);
+      });
+
+      // O‘yinchi
+      const scale = jumping ? 1.14 : 1;
+      const pw = 46 * scale;
+      const ph = 64 * scale;
+      const px = lanes[lane] - pw / 2;
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.roundRect(px, playerY, pw, ph, 12);
+      ctx.fill();
+
+      requestAnimationFrame(() => {
+        update();
+        draw();
+      });
+    }
+
+    draw();
   </script>
 </body>
 </html>
