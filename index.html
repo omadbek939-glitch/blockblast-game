@@ -3,172 +3,406 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Subway Surf</title>
+  <title>Subway Surf 3D</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; touch-action: none; }
-    body {
-      background: #0f172a;
-      color: #fff;
-      font-family: system-ui, -apple-system, sans-serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      overflow: hidden;
+    * { box-sizing: border-box; margin: 0; padding: 0; touch-action: none; user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0b132b; font-family: system-ui, -apple-system, sans-serif; color: #fff; }
+    #hud {
+      position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+      width: min(460px, 95vw); display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 10px 14px; border-radius: 14px; background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(8px); font-weight: 800; font-size: 13px; z-index: 10;
     }
-    .hud {
-      width: min(420px, 96vw);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 10px 14px;
-      background: #1e293b;
-      border-radius: 12px 12px 0 0;
-      font-weight: 700;
-      font-size: 15px;
+    .hud-stats { display: flex; gap: 12px; }
+    .icon-btn {
+      border: none; border-radius: 10px; padding: 7px 11px; font-weight: 800;
+      cursor: pointer; background: rgba(255,255,255,0.14); color: #fff; font-size: 12px;
     }
-    canvas {
-      width: min(420px, 96vw);
-      height: min(640px, 78vh);
-      background: #1e293b;
-      border-radius: 0 0 12px 12px;
-      display: block;
+    #hint {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      padding: 6px 12px; border-radius: 999px; background: rgba(15, 23, 42, 0.72);
+      font-size: 12px; color: #cbd5e1; z-index: 10; white-space: nowrap;
     }
-    .overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.85);
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      text-align: center;
-      padding: 20px;
+    .modal {
+      position: fixed; inset: 0; display: none; flex-direction: column;
+      align-items: center; justify-content: center; gap: 14px;
+      background: rgba(2, 6, 23, 0.86); z-index: 20; text-align: center; padding: 20px;
     }
-    .overlay.show { display: flex; }
-    button {
-      background: #22c55e;
-      color: #052e16;
-      border: none;
-      padding: 12px 24px;
-      border-radius: 10px;
-      font-size: 16px;
-      font-weight: 800;
-      cursor: pointer;
+    .modal.show { display: flex; }
+    .card {
+      width: min(360px, 92vw); background: #0f172a; border: 1px solid rgba(148,163,184,0.25);
+      border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px;
     }
-    .status { font-size: 13px; color: #cbd5e1; }
+    .row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+    .btn-green {
+      border: none; border-radius: 12px; padding: 12px 22px;
+      font-size: 15px; font-weight: 800; cursor: pointer; background: #22c55e; color: #052e16;
+    }
+    .btn-ghost {
+      border: 1px solid rgba(148,163,184,0.35); border-radius: 10px; padding: 8px 14px;
+      font-size: 13px; font-weight: 700; cursor: pointer; background: transparent; color: #e2e8f0;
+    }
+    #sync { font-size: 13px; color: #93c5fd; min-height: 18px; }
   </style>
 </head>
 <body>
-  <div class="hud">
-    <div>Ball: <span id="score">0</span></div>
-    <div>Tanga: <span id="coins">0</span></div>
-    <div>Rekord: <span id="best">0</span></div>
+  <div id="hud">
+    <div class="hud-stats">
+      <div>Ball: <span id="score">0</span></div>
+      <div>Tanga: <span id="coins">0</span></div>
+      <div>Rekord: <span id="best">0</span></div>
+    </div>
+    <div style="display:flex;gap:6px;">
+      <button class="icon-btn" id="openSettings">Sozlama</button>
+      <button class="icon-btn" id="pauseBtn">Pause</button>
+    </div>
   </div>
-  <canvas id="game" width="420" height="640"></canvas>
+  <div id="hint">← → Yo‘lak • ↑ Sakrash • ↓ Egilish</div>
 
-  <div class="overlay" id="over">
-    <h2>O‘yin tugadi</h2>
-    <p>Yakuniy ball: <strong id="finalScore">0</strong></p>
-    <p class="status" id="syncStatus"></p>
-    <button id="restart">Qayta o‘ynash</button>
+  <div class="modal" id="over">
+    <div class="card">
+      <h2>O‘yin tugadi</h2>
+      <div>Ball: <strong id="finalScore">0</strong></div>
+      <div id="sync"></div>
+      <button class="btn-green" id="restart">Qayta o‘ynash</button>
+    </div>
+  </div>
+
+  <div class="modal" id="settingsModal">
+    <div class="card">
+      <h3>Sozlamalar</h3>
+      <div class="row">
+        <span>Ovoz effektlari</span>
+        <input type="checkbox" id="optSound" checked />
+      </div>
+      <div class="row">
+        <span>Yuqori sifat (DPR)</span>
+        <input type="checkbox" id="optHq" checked />
+      </div>
+      <div class="row">
+        <span>Boshlang‘ich tezlik</span>
+        <select id="optSpeed">
+          <option value="18">Sekin</option>
+          <option value="22" selected>Normal</option>
+          <option value="27">Tez</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">
+        <button class="btn-ghost" id="closeSettings">Yopish</button>
+        <button class="btn-green" id="saveSettings">Saqlash</button>
+      </div>
+    </div>
   </div>
 
   <script>
-    const canvas = document.getElementById("game");
-    const ctx = canvas.getContext("2d");
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      try { tg.ready(); tg.expand(); } catch (_) {}
+    }
+
+    const qs = new URLSearchParams(location.search);
+    const DEFAULT_API = "https://obsession-fanning-subsystem.ngrok-free.dev/api/score";
+    const scoreApi = qs.get("api") || DEFAULT_API;
+    const tgUser = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
+    const userId = qs.get("user_id") || (tgUser ? String(tgUser.id) : "");
+    const chatId = qs.get("chat_id") || "";
+    const messageId = qs.get("message_id") || "";
+    const inlineMessageId = qs.get("inline_message_id") || "";
+
+    const SETTINGS_KEY = "subway3d_settings_v1";
+    const defaultSettings = { sound: true, hq: true, baseSpeed: 22 };
+    let settings = { ...defaultSettings };
+    try {
+      const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+      if (saved) settings = { ...defaultSettings, ...saved };
+    } catch (_) {}
+
+    // Oddiy Web Audio ovozlar (xatosiz)
+    let audioCtx = null;
+    function playTone(freq, dur = 0.08, type = "sine") {
+      if (!settings.sound) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.value = 0.06;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (_) {}
+    }
+
     const scoreEl = document.getElementById("score");
     const coinsEl = document.getElementById("coins");
     const bestEl = document.getElementById("best");
     const overEl = document.getElementById("over");
     const finalScoreEl = document.getElementById("finalScore");
-    const syncStatusEl = document.getElementById("syncStatus");
+    const syncEl = document.getElementById("sync");
+    const settingsModal = document.getElementById("settingsModal");
 
-    const qs = new URLSearchParams(location.search);
-    const scoreApi = qs.get("api") || "";
-    const userId = qs.get("user_id") || "";
-    const chatId = qs.get("chat_id") || "";
-    const messageId = qs.get("message_id") || "";
-    const inlineMessageId = qs.get("inline_message_id") || "";
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0ea5e9);
+    scene.fog = new THREE.Fog(0x0ea5e9, 30, 100);
 
-    const lanes = [70, 210, 350];
+    const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 140);
+    camera.position.set(0, 5.4, 9.5);
+    camera.lookAt(0, 1.4, -12);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    function applyRendererQuality() {
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.setPixelRatio(settings.hq ? Math.min(devicePixelRatio || 1, 2) : 1);
+    }
+    applyRendererQuality();
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x1e293b, 1.15));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.1);
+    dirLight.position.set(6, 14, 10);
+    scene.add(dirLight);
+
+    const LANES = [-2.6, 0, 2.6];
+
+    // Yer va relslar
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(14, 160),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.z = -55;
+    scene.add(ground);
+
+    const sleepers = [];
+    const sleeperGeo = new THREE.BoxGeometry(9.6, 0.14, 0.45);
+    const sleeperMat = new THREE.MeshStandardMaterial({ color: 0x475569 });
+    for (let i = 0; i < 42; i++) {
+      const s = new THREE.Mesh(sleeperGeo, sleeperMat);
+      s.position.set(0, 0.06, -i * 3.2 + 8);
+      scene.add(s);
+      sleepers.push(s);
+    }
+
+    const railGeo = new THREE.BoxGeometry(0.14, 0.22, 160);
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.6, roughness: 0.3 });
+    LANES.forEach((lx) => {
+      [-0.75, 0.75].forEach((offset) => {
+        const r = new THREE.Mesh(railGeo, railMat);
+        r.position.set(lx + offset, 0.16, -55);
+        scene.add(r);
+      });
+    });
+
+    // Odamsimon yuguruvchi (bosh, kepka, tana, qo‘llar, oyoqlar)
+    const player = new THREE.Group();
+    const torso = new THREE.Mesh(
+      new THREE.BoxGeometry(0.95, 1.15, 0.55),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.35 })
+    );
+    torso.position.y = 1.45;
+
+    const head = new THREE.Mesh(
+      new THREE.BoxGeometry(0.68, 0.68, 0.68),
+      new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 })
+    );
+    head.position.y = 2.42;
+
+    const cap = new THREE.Mesh(
+      new THREE.BoxGeometry(0.74, 0.24, 0.84),
+      new THREE.MeshStandardMaterial({ color: 0xef4444 })
+    );
+    cap.position.set(0, 2.78, -0.06);
+
+    const armGeo = new THREE.BoxGeometry(0.26, 0.85, 0.26);
+    const armMat = new THREE.MeshStandardMaterial({ color: 0xfde68a });
+    const leftArm = new THREE.Mesh(armGeo, armMat);
+    leftArm.position.set(-0.66, 1.45, 0);
+    const rightArm = new THREE.Mesh(armGeo, armMat);
+    rightArm.position.set(0.66, 1.45, 0);
+
+    const legGeo = new THREE.BoxGeometry(0.32, 0.92, 0.32);
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8 });
+    const leftLeg = new THREE.Mesh(legGeo, legMat);
+    leftLeg.position.set(-0.26, 0.48, 0);
+    const rightLeg = new THREE.Mesh(legGeo, legMat);
+    rightLeg.position.set(0.26, 0.48, 0);
+
+    player.add(torso, head, cap, leftArm, rightArm, leftLeg, rightLeg);
+    player.position.set(0, 0, 2.5);
+    scene.add(player);
+
+    const trains = [];
+    const coinMeshes = [];
+
+    function spawnTrain(laneIdx, zPos) {
+      const g = new THREE.Group();
+      const colors = [0xef4444, 0xf97316, 0x8b5cf6, 0x10b981];
+      const color = colors[Math.floor(Math.random() * colors.length)];
+      const wagon = new THREE.Mesh(
+        new THREE.BoxGeometry(1.9, 2.5, 7.5),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.4 })
+      );
+      wagon.position.y = 1.45;
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(1.96, 0.45, 7.56),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc })
+      );
+      stripe.position.y = 2.15;
+      g.add(wagon, stripe);
+      g.position.set(LANES[laneIdx], 0, zPos);
+      scene.add(g);
+      trains.push({ mesh: g, lane: laneIdx, len: 7.5, height: 2.7 });
+    }
+
+    function spawnCoin(laneIdx, zPos, yPos = 1.2) {
+      const c = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.45, 0.16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.5, roughness: 0.2 })
+      );
+      c.rotation.z = Math.PI / 2;
+      c.position.set(LANES[laneIdx], yPos, zPos);
+      scene.add(c);
+      coinMeshes.push({ mesh: c, lane: laneIdx, collected: false });
+    }
+
     let lane = 1;
-    let playerY = 520;
+    let playerY = 0;
     let vy = 0;
-    let jumping = false;
-    let speed = 5.5;
-    let score = 0;
+    let slideTimer = 0;
+    let speed = settings.baseSpeed;
+    let distance = 0;
     let coins = 0;
-    let best = Number(localStorage.getItem("subway_best") || 0);
-    let obstacles = [];
-    let coinList = [];
-    let frame = 0;
+    let best = Number(localStorage.getItem("subway3d_best") || 0);
     let running = true;
-    let scoreSent = false;
+    let paused = false;
+    let sent = false;
+    let spawnTimer = 0;
 
     bestEl.textContent = best;
 
+    function clearEntities() {
+      trains.forEach((t) => scene.remove(t.mesh));
+      coinMeshes.forEach((c) => scene.remove(c.mesh));
+      trains.length = 0;
+      coinMeshes.length = 0;
+    }
+
     function resetGame() {
+      clearEntities();
       lane = 1;
-      playerY = 520;
+      playerY = 0;
       vy = 0;
-      jumping = false;
-      speed = 5.5;
-      score = 0;
+      slideTimer = 0;
+      speed = settings.baseSpeed;
+      distance = 0;
       coins = 0;
-      obstacles = [];
-      coinList = [];
-      frame = 0;
       running = true;
-      scoreSent = false;
+      paused = false;
+      sent = false;
+      spawnTimer = 0;
+      document.getElementById("pauseBtn").textContent = "Pause";
+      player.position.set(LANES[lane], 0, 2.5);
       overEl.classList.remove("show");
-      syncStatusEl.textContent = "";
+      syncEl.textContent = "";
+      for (let i = 0; i < 4; i++) spawnCoin(i % 3, -12 - i * 4.5);
     }
 
     function jump() {
-      if (!jumping && running) {
-        vy = -13.5;
-        jumping = true;
+      if (running && !paused && playerY <= 0.05) {
+        vy = 12.8;
+        slideTimer = 0;
+        playTone(520, 0.09, "triangle");
       }
     }
 
-    window.addEventListener("keydown", (e) => {
-      if (!running) return;
-      if (e.key === "ArrowLeft" || e.key === "a") lane = Math.max(0, lane - 1);
-      if (e.key === "ArrowRight" || e.key === "d") lane = Math.min(2, lane + 1);
-      if (e.key === "ArrowUp" || e.key === "w" || e.key === " ") jump();
+    function slide() {
+      if (running && !paused && playerY <= 0.05) {
+        slideTimer = 0.65;
+        playTone(260, 0.08, "sawtooth");
+      }
+    }
+
+    function switchLane(delta) {
+      if (!running || paused) return;
+      const next = Math.max(0, Math.min(2, lane + delta));
+      if (next !== lane) {
+        lane = next;
+        playTone(390, 0.05, "sine");
+      }
+    }
+
+    addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") switchLane(-1);
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") switchLane(1);
+      if (e.key === "ArrowUp" || e.key === "w" || e.key === "W" || e.key === " ") jump();
+      if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") slide();
     });
 
-    let touchStartX = 0, touchStartY = 0;
-    canvas.addEventListener("touchstart", (e) => {
-      const t = e.touches[0];
-      touchStartX = t.clientX;
-      touchStartY = t.clientY;
+    let sx = 0, sy = 0;
+    addEventListener("touchstart", (e) => {
+      if (!e.touches.length) return;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
     }, { passive: true });
 
-    canvas.addEventListener("touchend", (e) => {
-      if (!running) return;
-      const t = e.changedTouches[0];
-      const dx = t.clientX - touchStartX;
-      const dy = t.clientY - touchStartY;
+    addEventListener("touchend", (e) => {
+      if (!e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - sx;
+      const dy = e.changedTouches[0].clientY - sy;
       if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 24) {
-        lane = dx < 0 ? Math.max(0, lane - 1) : Math.min(2, lane + 1);
-      } else if (dy < -28) {
-        jump();
-      }
+        switchLane(dx < 0 ? -1 : 1);
+      } else if (dy < -26) jump();
+      else if (dy > 26) slide();
     }, { passive: true });
+
+    // Sozlamalar va Pause
+    document.getElementById("pauseBtn").addEventListener("click", () => {
+      if (!running) return;
+      paused = !paused;
+      document.getElementById("pauseBtn").textContent = paused ? "Davom" : "Pause";
+    });
+
+    document.getElementById("openSettings").addEventListener("click", () => {
+      paused = true;
+      document.getElementById("pauseBtn").textContent = "Davom";
+      document.getElementById("optSound").checked = settings.sound;
+      document.getElementById("optHq").checked = settings.hq;
+      document.getElementById("optSpeed").value = String(settings.baseSpeed);
+      settingsModal.classList.add("show");
+    });
+
+    document.getElementById("closeSettings").addEventListener("click", () => {
+      settingsModal.classList.remove("show");
+    });
+
+    document.getElementById("saveSettings").addEventListener("click", () => {
+      settings.sound = document.getElementById("optSound").checked;
+      settings.hq = document.getElementById("optHq").checked;
+      settings.baseSpeed = Number(document.getElementById("optSpeed").value) || 22;
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      applyRendererQuality();
+      settingsModal.classList.remove("show");
+      paused = false;
+      document.getElementById("pauseBtn").textContent = "Pause";
+    });
 
     document.getElementById("restart").addEventListener("click", resetGame);
 
-    async function sendScoreToBot(finalScore) {
-      if (!scoreApi || !userId || scoreSent) return;
-      scoreSent = true;
-      syncStatusEl.textContent = "Ball Telegram’ga yuborilyapti...";
+    async function sendScore(finalScore) {
+      if (!userId || sent) return;
+      sent = true;
+      syncEl.textContent = "Ball Telegram’ga yuborilyapti...";
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
       try {
         const res = await fetch(scoreApi, {
           method: "POST",
+          signal: ctrl.signal,
           headers: {
             "Content-Type": "application/json",
             "ngrok-skip-browser-warning": "true"
@@ -182,137 +416,131 @@
           })
         });
         const data = await res.json();
-        syncStatusEl.textContent = data.ok ? "Rekord Telegram’ga saqlandi!" : "Ball yuborildi (tekshiring).";
-      } catch {
-        syncStatusEl.textContent = "Server bilan bog‘lanib bo‘lmadi.";
+        syncEl.textContent = data && data.ok ? "Rekord Telegram’ga saqlandi!" : "Ball yuborildi.";
+      } catch (_) {
+        syncEl.textContent = "Backend bilan bog‘lanib bo‘lmadi.";
+      } finally {
+        clearTimeout(timer);
       }
     }
 
-    function spawnEntities() {
-      if (frame % 68 === 0) {
-        const obsLane = Math.floor(Math.random() * 3);
-        obstacles.push({ lane: obsLane, y: -90, w: 68, h: 90 });
+    function gameOver() {
+      running = false;
+      playTone(150, 0.25, "sawtooth");
+      const finalScore = Math.floor(distance) + coins * 15;
+      if (finalScore > best) {
+        best = finalScore;
+        localStorage.setItem("subway3d_best", String(best));
       }
-      if (frame % 36 === 0) {
-        const coinLane = Math.floor(Math.random() * 3);
-        coinList.push({ lane: coinLane, y: -30, r: 14 });
-      }
+      bestEl.textContent = best;
+      finalScoreEl.textContent = finalScore;
+      overEl.classList.add("show");
+      sendScore(finalScore);
     }
 
-    function update() {
-      if (!running) return;
-      frame++;
-      speed = Math.min(13, 5.5 + frame * 0.0022);
-      score += 0.25;
+    resetGame();
 
-      if (jumping) {
-        playerY += vy;
-        vy += 0.72;
-        if (playerY >= 520) {
-          playerY = 520;
-          vy = 0;
-          jumping = false;
+    let prev = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - prev) / 1000, 0.05);
+      prev = now;
+
+      if (running && !paused) {
+        speed = Math.min(44, speed + dt * 0.45);
+        distance += speed * dt * 0.8;
+
+        for (const s of sleepers) {
+          s.position.z += speed * dt;
+          if (s.position.z > 12) s.position.z -= 42 * 3.2;
         }
-      }
 
-      spawnEntities();
+        const targetX = LANES[lane];
+        player.position.x += (targetX - player.position.x) * Math.min(1, dt * 16);
 
-      const px = lanes[lane];
-      const pw = 46;
-      const ph = 64;
+        if (playerY > 0 || vy > 0) {
+          playerY += vy * dt;
+          vy -= 32 * dt;
+          if (playerY <= 0) { playerY = 0; vy = 0; }
+        }
+        player.position.y = playerY;
 
-      for (let i = obstacles.length - 1; i >= 0; i--) {
-        const o = obstacles[i];
-        o.y += speed;
-        const ox = lanes[o.lane];
-        const hitX = Math.abs(px - ox) < (pw + o.w) * 0.42;
-        const hitY = playerY + ph > o.y + 8 && playerY < o.y + o.h - 8;
-        if (hitX && hitY && !jumping) {
-          running = false;
-          const finalScore = Math.floor(score);
-          if (finalScore > best) {
-            best = finalScore;
-            localStorage.setItem("subway_best", String(best));
+        if (slideTimer > 0) {
+          slideTimer -= dt;
+          player.scale.set(1.12, 0.52, 1.12);
+        } else {
+          player.scale.set(1, 1, 1);
+        }
+
+        // Qo‘l-oyoq yugurish animatsiyasi
+        const swing = playerY > 0 ? 0.65 : Math.sin(now * 0.018) * 0.85;
+        leftLeg.rotation.x = swing;
+        rightLeg.rotation.x = -swing;
+        leftArm.rotation.x = -swing * 0.8;
+        rightArm.rotation.x = swing * 0.8;
+        torso.rotation.x = playerY > 0 ? -0.15 : 0.1;
+
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnTimer = Math.max(0.72, 1.35 - (speed - settings.baseSpeed) * 0.025);
+          const l1 = Math.floor(Math.random() * 3);
+          spawnTrain(l1, -85);
+          if (Math.random() < 0.45) {
+            const l2 = (l1 + 1 + Math.floor(Math.random() * 2)) % 3;
+            spawnTrain(l2, -92);
           }
-          bestEl.textContent = best;
-          finalScoreEl.textContent = finalScore;
-          overEl.classList.add("show");
-          sendScoreToBot(finalScore);
+          const coinLane = Math.floor(Math.random() * 3);
+          for (let k = 0; k < 3; k++) spawnCoin(coinLane, -78 - k * 3.2, 1.2);
         }
-        if (o.y > canvas.height + 120) obstacles.splice(i, 1);
+
+        for (let i = trains.length - 1; i >= 0; i--) {
+          const t = trains[i];
+          t.mesh.position.z += speed * dt;
+          const dz = Math.abs(t.mesh.position.z - player.position.z);
+          const dx = Math.abs(t.mesh.position.x - player.position.x);
+          if (dz < t.len * 0.46 && dx < 1.35 && playerY < t.height - 0.35) {
+            gameOver();
+            break;
+          }
+          if (t.mesh.position.z > 18) {
+            scene.remove(t.mesh);
+            trains.splice(i, 1);
+          }
+        }
+
+        for (let i = coinMeshes.length - 1; i >= 0; i--) {
+          const c = coinMeshes[i];
+          c.mesh.position.z += speed * dt;
+          c.mesh.rotation.y += dt * 4;
+          const dist = c.mesh.position.distanceTo(new THREE.Vector3(player.position.x, playerY + 1.2, player.position.z));
+          if (!c.collected && dist < 1.45) {
+            c.collected = true;
+            coins++;
+            playTone(880, 0.06, "sine");
+            scene.remove(c.mesh);
+            coinMeshes.splice(i, 1);
+            continue;
+          }
+          if (c.mesh.position.z > 18) {
+            scene.remove(c.mesh);
+            coinMeshes.splice(i, 1);
+          }
+        }
+
+        scoreEl.textContent = Math.floor(distance) + coins * 15;
+        coinsEl.textContent = coins;
       }
 
-      for (let i = coinList.length - 1; i >= 0; i--) {
-        const c = coinList[i];
-        c.y += speed;
-        const cx = lanes[c.lane];
-        if (Math.abs(px - cx) < 38 && Math.abs((playerY + 32) - c.y) < 42) {
-          coins++;
-          score += 15;
-          coinList.splice(i, 1);
-          continue;
-        }
-        if (c.y > canvas.height + 60) coinList.splice(i, 1);
-      }
-
-      scoreEl.textContent = Math.floor(score);
-      coinsEl.textContent = coins;
+      renderer.render(scene, camera);
     }
 
-    function draw() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    addEventListener("resize", () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      applyRendererQuality();
+    });
 
-      // Yo‘laklar
-      ctx.fillStyle = "#334155";
-      ctx.fillRect(24, 0, canvas.width - 48, canvas.height);
-
-      ctx.strokeStyle = "#94a3b8";
-      ctx.setLineDash([22, 18]);
-      ctx.lineWidth = 3;
-      [140, 280].forEach((x) => {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, canvas.height);
-        ctx.stroke();
-      });
-      ctx.setLineDash([]);
-
-      // Tangalar
-      coinList.forEach((c) => {
-        ctx.fillStyle = "#facc15";
-        ctx.beginPath();
-        ctx.arc(lanes[c.lane], c.y, c.r, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      // Poyezd/to‘siqlar
-      obstacles.forEach((o) => {
-        const x = lanes[o.lane] - o.w / 2;
-        ctx.fillStyle = "#ef4444";
-        ctx.beginPath();
-        ctx.roundRect(x, o.y, o.w, o.h, 10);
-        ctx.fill();
-        ctx.fillStyle = "#fee2e2";
-        ctx.fillRect(x + 10, o.y + 12, o.w - 20, 18);
-      });
-
-      // O‘yinchi
-      const scale = jumping ? 1.14 : 1;
-      const pw = 46 * scale;
-      const ph = 64 * scale;
-      const px = lanes[lane] - pw / 2;
-      ctx.fillStyle = "#38bdf8";
-      ctx.beginPath();
-      ctx.roundRect(px, playerY, pw, ph, 12);
-      ctx.fill();
-
-      requestAnimationFrame(() => {
-        update();
-        draw();
-      });
-    }
-
-    draw();
+    requestAnimationFrame(animate);
   </script>
 </body>
 </html>
