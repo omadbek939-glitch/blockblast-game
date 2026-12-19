@@ -1,451 +1,79 @@
 <!DOCTYPE html>
 <html lang="uz">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Metro Run 3D</title>
-<style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1633; overscroll-behavior: none; touch-action: none;
-    font-family: system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
-  canvas { display: block; }
-  #hud { position: fixed; inset: 0; pointer-events: none; color: #fff; font-weight: 800; text-shadow: 0 2px 6px #1b0f3a; }
-  #coins { position: absolute; left: 16px; top: 14px; font-size: 24px; color: #fde68a; }
-  #score { position: absolute; right: 16px; top: 14px; font-size: 24px; }
-  #pw { position: absolute; left: 16px; top: 52px; font-size: 20px; line-height: 1.5; }
-  #police { position: absolute; bottom: 22px; width: 100%; text-align: center; color: #93c5fd; font-size: 18px; }
-  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
-  #panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
-    text-align: center; background: rgba(15,8,35,.6); color: #fff; padding: 20px; }
-  #panel h1 { margin: 0; font-size: clamp(40px, 11vw, 72px); color: #ffd24a; text-shadow: 0 4px 0 #8a4b00; }
-  #panel p { margin: 0; font-size: clamp(15px, 4vw, 20px); color: #e9e4ff; max-width: 440px; line-height: 1.5; }
-  .go { font-size: clamp(18px, 5vw, 26px); font-weight: 800; animation: puls 1s infinite alternate; }
-  @keyframes puls { to { transform: scale(1.07); } }
-  #mute { position: fixed; right: 14px; bottom: 14px; z-index: 5; width: 46px; height: 46px; border-radius: 50%; border: 0;
-    background: #ffffff33; color: #fff; font-size: 20px; }
-  .hide { display: none !important; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Metro Run 3D</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; touch-action: none; user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #2d1458; font-family: system-ui, -apple-system, sans-serif; color: #fff; }
+    #hud {
+      position: fixed; top: 12px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; z-index: 10; font-weight: 900;
+    }
+    .pill {
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(18, 12, 36, 0.72); border: 2px solid rgba(255,255,255,0.18);
+      padding: 8px 14px; border-radius: 999px; font-size: 16px;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    }
+    .coin-dot { width: 20px; height: 20px; border-radius: 50%; background: #facc15; border: 2px solid #fef08a; display: inline-block; }
+    .hud-right { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+    .icon-btn {
+      border: none; border-radius: 999px; padding: 8px 12px; font-weight: 800;
+      background: rgba(18, 12, 36, 0.75); color: #fff; cursor: pointer; font-size: 13px;
+    }
+    #soundBtn {
+      position: fixed; right: 16px; bottom: 16px; width: 46px; height: 46px;
+      border-radius: 50%; border: none; background: rgba(18, 12, 36, 0.72);
+      color: #fff; font-size: 20px; cursor: pointer; z-index: 10;
+    }
+    .modal {
+      position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+      background: rgba(10, 6, 24, 0.84); z-index: 20; padding: 20px;
+    }
+    .modal.show { display: flex; }
+    .card {
+      width: min(360px, 92vw); background: #1e1238; border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 12px; text-align: center;
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+    .btn-green {
+      border: none; border-radius: 12px; padding: 12px 20px; font-size: 15px; font-weight: 800;
+      background: #22c55e; color: #052e16; cursor: pointer;
+    }
+    .btn-ghost {
+      border: 1px solid rgba(255,255,255,0.25); border-radius: 10px; padding: 8px 14px;
+      background: transparent; color: #fff; font-weight: 700; cursor: pointer;
+    }
+    #sync { font-size: 13px; color: #fde047; min-height: 18px; }
+  </style>
 </head>
 <body>
-<div id="hud"><div id="coins"></div><div id="score"></div><div id="pw"></div><div id="police"></div></div>
-<div id="flash"></div>
-<div id="panel"></div>
-<button id="mute" aria-label="Ovoz">🔊</button>
+  <div id="hud">
+    <div class="pill"><span class="coin-dot"></span><span id="coins">0</span></div>
+    <div class="hud-right">
+      <button class="icon-btn" id="openSettings">Sozlama</button>
+      <div class="pill"><span id="meters">0</span> m</div>
+    </div>
+  </div>
+  <button id="soundBtn" title="Ovoz">🔊</button>
 
-<!-- three.js: 3D kutubxona (internet kerak) -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
-if (!window.THREE) {
-  document.body.innerHTML = '<p style="color:#fff;padding:30px;font:18px system-ui">Bu o\'yin uchun internet kerak (three.js yuklanmadi). Internetni yoqib, sahifani yangilang.</p>';
-  throw new Error("three.js yo'q");
-}
-const $ = (id) => document.getElementById(id);
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const hash = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
-const LW = 2.6, HS = 1.8, ZS = 1.5;      // yo'lak kengligi, balandlik va uzunlik masshtabi
+  <div class="modal" id="over">
+    <div class="card">
+      <h2>O‘yin tugadi</h2>
+      <div>Masofa: <strong id="finalMeters">0</strong> m • Tanga: <strong id="finalCoins">0</strong></div>
+      <div>Umumiy ball: <strong id="finalScore">0</strong></div>
+      <div id="sync"></div>
+      <button class="btn-green" id="restart">Qayta o‘ynash</button>
+    </div>
+  </div>
 
-/* ===== 1. SAHNA, YORUG'LIK, OSMON ===== */
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-renderer.shadowMap.enabled = true;
-document.body.prepend(renderer.domElement);
-const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xd9708f, 45, 130);
-const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 400);
-let camZ = 8;
-
-(function sky() {
-  const c = document.createElement("canvas"); c.width = 4; c.height = 256;
-  const g = c.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, "#2a1b5e"); gr.addColorStop(.55, "#c1558f"); gr.addColorStop(.8, "#ffb36b"); gr.addColorStop(1, "#ffb36b");
-  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
-  scene.background = new THREE.CanvasTexture(c);
-})();
-scene.add(new THREE.HemisphereLight(0xffd7e8, 0x2a1b5e, 0.95));
-const sun = new THREE.DirectionalLight(0xfff0d0, 0.9);
-sun.position.set(6, 14, 8); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 40 });
-sun.target.position.set(0, 0, -4); scene.add(sun, sun.target);
-const sunBall = new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffd88a, fog: false }));
-sunBall.position.set(0, 24, -240); scene.add(sunBall);
-
-const mats = {};
-const LM = (c) => mats["l" + c] || (mats["l" + c] = new THREE.MeshLambertMaterial({ color: c }));
-const BM = (c) => mats["b" + c] || (mats["b" + c] = new THREE.MeshBasicMaterial({ color: c }));
-function B(w, h, d, mat, x, y, z, par) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  m.position.set(x, y, z); if (par) par.add(m); return m;
-}
-
-/* ===== 2. YO'L, SHPALLAR, BINOLAR ===== */
-const roadW = 3 * LW + 0.6;
-scene.add(B(400, 0.1, 400, LM(0x231a3f), 0, -0.12, -100));
-const road = B(roadW, 0.1, 230, LM(0x3b3558), 0, -0.03, -100); road.receiveShadow = true; scene.add(road);
-for (const s of [-1, 1]) scene.add(B(0.25, 0.4, 230, LM(0x9a8fd6), s * (roadW / 2 + 0.1), 0.1, -100));
-
-const sleepers = [];                                    // harakatlanuvchi shpallar va chiziqlar
-for (let i = 0; i < 26; i++) {
-  const g = new THREE.Group(); g.userData.i = i;
-  g.add(B(roadW, 0.05, 1, LM(i % 2 ? 0x463f6b : 0x3f3961), 0, 0.03, 0));
-  if (i % 2 === 0) for (const ln of [-0.5, 0.5]) g.add(B(0.14, 0.06, 2.4, LM(0xe9e4ff), ln * LW, 0.07, 0));
-  scene.add(g); sleepers.push(g);
-}
-const winTex = [];                                      // bino deraza teksturalari
-for (let k = 0; k < 4; k++) {
-  const c = document.createElement("canvas"); c.width = 64; c.height = 128;
-  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 64, 128);
-  for (let r = 0; r < 8; r++) for (let q = 0; q < 4; q++) {
-    g.fillStyle = hash(k * 100 + r * 4 + q) > 0.45 ? "#ffd88a" : "#2b2250"; g.fillRect(q * 16 + 3, r * 16 + 3, 10, 10);
-  }
-  const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; winTex.push(tx);
-}
-const builds = [];
-for (const side of [-1, 1]) for (let i = 0; i < 18; i++) {
-  const tx = winTex[(i + (side > 0 ? 2 : 0)) % 4].clone(); tx.needsUpdate = true;
-  const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ map: tx }));
-  m.userData = { i, side, lap: -999, tx }; scene.add(m); builds.push(m);
-}
-const scr = (i, sp, tot, off) => -((((i * sp - distR) % tot) + tot) % tot) + off;
-function scrollWorld() {
-  for (const s of sleepers) s.position.z = scr(s.userData.i, 6, 156, 12);
-  for (const b of builds) {
-    const u = b.userData, raw = u.i * 14 - distR, lap = Math.floor(raw / 252);
-    if (lap !== u.lap) {                                // yangi bino: balandligi va rangini tanlaymiz
-      u.lap = lap; const h0 = hash(u.i + lap * 37 + u.side * 5);
-      const h = 8 + h0 * 18, w = 5 + hash(h0 * 99) * 4;
-      b.scale.set(w, h, w * 1.1); b.position.x = u.side * (1.5 * LW + 3.5 + w / 2); b.position.y = h / 2;
-      b.material.color.setHSL(0.68 + h0 * 0.12, 0.3, 0.55 + h0 * 0.2); u.tx.repeat.set(2, Math.max(1, Math.round(h / 7)));
-    }
-    b.position.z = scr(u.i, 14, 252, 14);
-  }
-}
-
-/* ===== 3. PERSONAJLAR ===== */
-function makeRunner(c) {
-  const g = new THREE.Group(), ud = g.userData = {};
-  const mk = (w, h, d, col, x, y, z, par) => B(w, h, d, LM(col), x, y, z, par || g);
-  for (const [key, x] of [["legL", -0.2], ["legR", 0.2]]) {
-    const p = new THREE.Group(); p.position.set(x, 0.85, 0); g.add(p); ud[key] = p;
-    mk(0.3, 0.85, 0.3, c.pants, 0, -0.42, 0, p); mk(0.34, 0.14, 0.46, 0xf8fafc, 0, -0.85, -0.05, p);
-  }
-  mk(0.78, 0.8, 0.45, c.body, 0, 1.25, 0);
-  for (const [key, x] of [["armL", -0.5], ["armR", 0.5]]) {
-    const p = new THREE.Group(); p.position.set(x, 1.6, 0); g.add(p); ud[key] = p; mk(0.2, 0.7, 0.2, c.body, 0, -0.33, 0, p);
-  }
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 12), LM(c.skin)); head.position.y = 1.85; g.add(head);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), LM(c.cap)); cap.position.y = 1.9; g.add(cap);
-  mk(0.4, 0.05, 0.3, c.cap, 0, 1.9, -0.3);
-  mk(0.5, 0.6, 0.25, c.pack, 0, 1.3, 0.35);
-  const fl = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.8, 8), BM(0xfb923c)); fl.rotation.x = Math.PI; fl.position.set(0, 0.8, 0.4); fl.visible = false; g.add(fl); ud.flame = fl;
-  g.traverse((m) => { m.castShadow = true; });
-  return g;
-}
-const player = makeRunner({ body: 0xef4444, pants: 0x1e3a8a, cap: 0x2563eb, skin: 0xf1c27d, pack: 0xfbbf24 });
-const police = makeRunner({ body: 0x2563eb, pants: 0x0f172a, cap: 0x0f172a, skin: 0xf1c27d, pack: 0x1e293b });
-const dog = new THREE.Group(); dog.userData.legs = [];
-B(0.55, 0.4, 1.1, LM(0x92400e), 0, 0.55, 0, dog); B(0.36, 0.36, 0.4, LM(0x92400e), 0, 0.7, -0.7, dog); B(0.1, 0.1, 0.4, LM(0x92400e), 0, 0.7, 0.65, dog);
-for (const [x, z] of [[-0.18, -0.4], [0.18, -0.4], [-0.18, 0.4], [0.18, 0.4]]) {
-  const p = new THREE.Group(); p.position.set(x, 0.4, z); dog.add(p); B(0.12, 0.4, 0.12, LM(0x6b2f0a), 0, -0.2, 0, p); dog.userData.legs.push(p);
-}
-dog.position.x = 1.3; police.add(dog); police.visible = false;
-scene.add(player, police);
-
-/* ===== 4. TO'SIQLAR, TANGA, KUCHAYTIRGICH ===== */
-function mkObs(o) {
-  const g = new THREE.Group(), W = 0.86 * LW, L = o.len * ZS;
-  if (o.type === "train") {
-    const H = 1.7 * HS;
-    B(W, H, L, LM(0xd9473b), 0, H / 2, -L / 2, g);
-    B(W * 0.96, 0.12, L * 0.98, LM(0xf39a8d), 0, H + 0.05, -L / 2, g);
-    B(W + 0.06, 0.8, L * 0.92, LM(0x26365a), 0, H * 0.68, -L / 2, g);
-    B(W + 0.05, 0.2, L + 0.02, LM(0xffd24a), 0, H * 0.36, -L / 2, g);
-    B(W * 0.78, H * 0.3, 0.06, LM(0x26365a), 0, H * 0.7, 0.03, g);
-    for (const s of [-1, 1]) B(0.32, 0.32, 0.08, BM(0xfff3b0), s * W * 0.3, H * 0.2, 0.04, g);
-  } else if (o.type === "ramp") {
-    const H = 1.7 * HS, sh = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(L, 0), new THREE.Vector2(L, H)]);
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: false });
-    geo.translate(0, 0, -W / 2); geo.rotateY(Math.PI / 2);
-    g.add(new THREE.Mesh(geo, LM(0x9b8cf0)));
-  } else if (o.type === "low") {
-    B(W, 0.55 * HS, 0.6, LM(0xf4c20d), 0, 0.5, -0.3, g);
-    for (let i = 0; i < 4; i++) B(0.2, 0.55 * HS + 0.02, 0.62, LM(0x222222), -W * 0.38 + i * W * 0.253, 0.5, -0.3, g);
-  } else {
-    const top = 1.5 * HS;
-    for (const s of [-1, 1]) B(0.22, top, 0.3, LM(0x6b7280), s * W * 0.46, top / 2, -0.15, g);
-    B(W, top - 0.85 * HS, 0.35, LM(0xe11d48), 0, (top + 0.85 * HS) / 2, -0.15, g);
-    for (let i = 0; i < 3; i++) B(0.25, top - 0.85 * HS + 0.02, 0.37, LM(0xffffff), -W * 0.3 + i * W * 0.3, (top + 0.85 * HS) / 2, -0.15, g);
-  }
-  g.position.x = o.lane * LW; scene.add(g); return g;
-}
-const coinGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.1, 20); coinGeo.rotateX(Math.PI / 2);
-const coinMat = new THREE.MeshLambertMaterial({ color: 0xfbbf24, emissive: 0x7a5b00 });
-const PWI = { magnet: "🧲", jet: "🚀", x2: "✨" }, pwTex = {};
-function mkCoin(c) {
-  let m;
-  if (c.type) {
-    if (!pwTex[c.type]) {
-      const cv = document.createElement("canvas"); cv.width = cv.height = 128; const g = cv.getContext("2d");
-      g.fillStyle = "rgba(255,255,255,.92)"; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.fill();
-      g.font = "72px serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(PWI[c.type], 64, 70);
-      pwTex[c.type] = new THREE.CanvasTexture(cv);
-    }
-    m = new THREE.Sprite(new THREE.SpriteMaterial({ map: pwTex[c.type], fog: false })); m.scale.set(1.9, 1.9, 1);
-  } else m = new THREE.Mesh(coinGeo, coinMat);
-  scene.add(m); return m;
-}
-
-/* ===== 5. AUDIO: o'zimiz yozgan musiqa va ovozlar ===== */
-let ac, master, mute = false, stepN = 0, nextT = 0, noiseBuf;
-const BPM = 126, SPS = 60 / BPM / 4;
-const CH = [[220, 261.6, 329.6], [174.6, 220, 261.6], [261.6, 329.6, 392], [196, 246.9, 293.7]];   // Am F C G
-const ROOT = [110, 87.3, 130.8, 98];
-const ARP = [0, 1, 2, 1, 2, 1, 0, 1, 2, 1, 2, 0, 1, 2, 1, 2];
-function initAudio() {
-  if (ac) { if (ac.resume) ac.resume(); return; }
-  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-  ac = new AC(); master = ac.createGain(); master.gain.value = mute ? 0 : 0.45; master.connect(ac.destination);
-  noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate);
-  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  nextT = ac.currentTime + 0.1; setInterval(sched, 40);
-}
-function tone(type, f, t0, dur, vol, f2) {
-  const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0);
-  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
-  g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.02);
-}
-function noise(t0, dur, vol, hp) {
-  const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter();
-  s.buffer = noiseBuf; f.type = "highpass"; f.frequency.value = hp;
-  g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  s.connect(f); f.connect(g); g.connect(master); s.start(t0); s.stop(t0 + dur + 0.02);
-}
-function sched() {
-  while (nextT < ac.currentTime + 0.2) {
-    const s = stepN % 64, bar = s >> 4, st = s & 15, t0 = nextT;
-    if (st % 4 === 0) tone("sine", 150, t0, 0.18, 0.5, 45);                                  // baraban
-    if (st === 4 || st === 12) noise(t0, 0.12, 0.22, 1500);
-    if (st % 2 === 1) noise(t0, 0.04, 0.07, 7000);
-    if (st % 2 === 0) tone("sawtooth", ROOT[bar] * (st % 8 === 0 ? 1 : 2), t0, SPS * 1.6, 0.13); // bas
-    tone("square", CH[bar][ARP[st]] * 2, t0, SPS * 0.9, 0.05);                                // melodiya
-    nextT += SPS; stepN++;
-  }
-}
-function sfx(k) {
-  if (!ac) return; const t0 = ac.currentTime;
-  if (k === "coin") { tone("square", 988, t0, 0.07, 0.12); tone("square", 1319, t0 + 0.07, 0.12, 0.12); }
-  else if (k === "jump") tone("sine", 280, t0, 0.2, 0.25, 640);
-  else if (k === "roll") tone("sine", 500, t0, 0.18, 0.2, 180);
-  else if (k === "pw") [523, 659, 784, 1047].forEach((f, i) => tone("triangle", f, t0 + i * 0.06, 0.14, 0.2));
-  else if (k === "hit") { noise(t0, 0.25, 0.5, 300); tone("sine", 160, t0, 0.3, 0.5, 50); }
-  else if (k === "crash") { noise(t0, 0.6, 0.6, 120); tone("sawtooth", 220, t0, 0.7, 0.3, 40); }
-}
-function setMute(v) { mute = v; $("mute").textContent = v ? "🔇" : "🔊"; if (master) master.gain.value = v ? 0 : 0.45; }
-$("mute").addEventListener("pointerdown", (e) => e.stopPropagation());
-$("mute").addEventListener("pointerup", (e) => { e.stopPropagation(); initAudio(); setMute(!mute); });
-
-/* ===== 6. O'YIN HOLATI (2D versiyadagi mantiq bilan bir xil) ===== */
-let state = "menu", t = 0, dist = 0, distR = 0, speed = 18, coins = 0, best = 0;
-let overAt = 0, shake = 0, flash = 0, nextDist = 30, stumbleAt = 0, inv = 0;
-let obs = [], cns = [];
-const pl = { lane: 0, target: 0, y: 0, vy: 0, roll: 0, floor: 0 };
-const pw = { magnet: 0, jet: 0, x2: 0 }, PWT = { magnet: 8, jet: 6, x2: 10 };
-try { best = +localStorage.getItem("metrorun3d") || 0; } catch (e) {}
-
-function reset() {
-  for (const o of obs) scene.remove(o.m); for (const c of cns) scene.remove(c.m);
-  dist = 0; speed = 18; coins = 0; obs = []; cns = []; nextDist = 30;
-  Object.assign(pl, { lane: 0, target: 0, y: 0, vy: 0, roll: 0, floor: 0 });
-  stumbleAt = 0; inv = 0; pw.magnet = pw.jet = pw.x2 = 0; shake = 0; flash = 0;
-}
-function addObs(o) { o.m = mkObs(o); obs.push(o); }
-function addCoin(c) { c.m = mkCoin(c); cns.push(c); }
-
-function spawnRow(z) {                                  // har doim kamida bitta yo'lak bo'sh
-  const lanes = [-1, 0, 1].sort(() => Math.random() - 0.5);
-  const n = Math.random() < 0.5 ? 1 : 2;
-  for (let i = 1; i <= n; i++) {
-    const r = Math.random(), lane = lanes[i], type = r < 0.4 ? "train" : r < 0.7 ? "low" : "high";
-    if (type === "train" && Math.random() < 0.6) {      // panduslu poyezd
-      addObs({ lane, z, type: "ramp", len: 4 }); addObs({ lane, z: z + 4, type: "train", len: 8 });
-      for (let k = 0; k < 5; k++) addCoin({ lane, z: z + 5 + k * 1.6, got: false, h: 2.3 });
-    } else addObs({ lane, z, type, len: type === "train" ? 7 : 1 });
-  }
-  const free = lanes[0];
-  if (Math.random() < 0.8) for (let i = 0; i < 5; i++) addCoin({ lane: free, z: z + i * 2.4, got: false, h: 0.6 });
-  if (Math.random() < 0.15) addCoin({ lane: free, z: z + 13, got: false, h: 0.6, type: ["magnet", "jet", "x2"][Math.floor(Math.random() * 3)] });
-}
-function floorAt() {                                    // yer, pandus yoki poyezd tomi
-  let f = 0;
-  for (const o of obs) {
-    if (o.ghost || Math.abs(o.lane - pl.lane) > 0.5) continue;
-    if (o.type === "ramp" && o.z <= 0 && o.z + o.len >= 0) f = Math.max(f, 1.7 * (-o.z / o.len));
-    if (o.type === "train" && o.z <= 0.05 && o.z + o.len >= 0) f = Math.max(f, 1.7);
-  }
-  return f;
-}
-function ghost(o) {                                     // urilgan to'siq shaffof bo'ladi
-  o.ghost = true;
-  o.m.traverse((ch) => { if (ch.material) { ch.material = ch.material.clone(); ch.material.transparent = true; ch.material.opacity = 0.4; } });
-}
-function crash() {
-  state = "over"; overAt = t; shake = 0.5; flash = 1; sfx("crash");
-  const sc = Math.floor(dist / 4);
-  if (sc > best) { best = sc; try { localStorage.setItem("metrorun3d", best); } catch (e) {} }
-  showPanel("over");
-}
-
-function update(dt) {
-  t += dt;
-  if (state === "menu") { dist += 10 * dt; return; }
-  if (state !== "play") return;
-  speed = Math.min(42, speed + dt * 0.35);
-  const d = speed * dt; dist += d;
-  pl.lane += (pl.target - pl.lane) * Math.min(1, 14 * dt);
-
-  const prevJet = pw.jet;
-  for (const k in pw) pw[k] = Math.max(0, pw[k] - dt);
-  if (prevJet > 0 && pw.jet <= 0) inv = 1.2;
-  inv = Math.max(0, inv - dt);
-
-  pl.floor = floorAt();
-  if (pw.jet > 0) { pl.y += (3.4 - pl.y) * Math.min(1, 6 * dt); pl.vy = 0; pl.roll = 0; }
-  else { pl.vy -= 26 * dt; pl.y += pl.vy * dt; if (pl.y <= pl.floor) { pl.y = pl.floor; pl.vy = 0; } }
-  if (pl.roll > 0) pl.roll -= dt;
-
-  if (dist >= nextDist) { spawnRow(85); nextDist = dist + 24 + Math.random() * 10 + speed * 0.3; }
-  for (const o of obs) o.z -= d;
-  for (const c of cns) c.z -= d;
-  if (pw.magnet > 0) for (const c of cns) if (!c.type && c.z < 24 && c.z > -2) {
-    c.lane += (pl.lane - c.lane) * Math.min(1, 5 * dt); c.h += (pl.y + 0.6 - c.h) * Math.min(1, 5 * dt); c.z -= d * 0.5;
-  }
-  obs = obs.filter((o) => { const k = o.z + o.len > -6; if (!k) scene.remove(o.m); return k; });
-  cns = cns.filter((c) => { const k = c.z > -6 && !c.got; if (!k) scene.remove(c.m); return k; });
-
-  if (pw.jet <= 0 && inv <= 0) {
-    for (const o of obs) {
-      if (o.ghost || o.type === "ramp" || Math.abs(o.lane - pl.lane) > 0.6) continue;
-      if (o.z > (o.type === "train" ? 0.15 : 0.8) || o.z + o.len < -0.4) continue;
-      let hit = true;
-      if (o.type === "low") hit = pl.y < 0.55;
-      if (o.type === "train") hit = pl.y < 1.55;
-      if (o.type === "high") hit = (pl.roll <= 0 || pl.y > 0.3) && pl.y < 1.4;
-      if (!hit) continue;
-      ghost(o);
-      if (stumbleAt) { crash(); return; }
-      stumbleAt = t; inv = 1; shake = 0.35; flash = 0.5; speed = Math.max(16, speed * 0.85); sfx("hit");
-      break;
-    }
-  }
-  if (stumbleAt && t - stumbleAt > 6) stumbleAt = 0;
-
-  for (const c of cns) {
-    if (Math.abs(c.lane - pl.lane) >= 0.6 || c.z >= (pw.magnet > 0 ? 2 : 1) || c.z <= -1) continue;
-    if (!c.type && pw.jet <= 0 && Math.abs(pl.y + 0.6 - c.h) > 0.9) continue;
-    c.got = true;
-    if (c.type) { pw[c.type] = PWT[c.type]; sfx("pw"); } else { coins += pw.x2 > 0 ? 2 : 1; sfx("coin"); }
-  }
-}
-
-/* ===== 7. BOSHQARUV ===== */
-const left  = () => { if (state === "play") pl.target = Math.max(-1, pl.target - 1); };
-const right = () => { if (state === "play") pl.target = Math.min(1, pl.target + 1); };
-const jump  = () => { if (state === "play" && pw.jet <= 0 && pl.y <= pl.floor + 0.02) { pl.vy = 8; sfx("jump"); } };
-const roll  = () => { if (state === "play" && pw.jet <= 0) { if (pl.y > pl.floor + 0.02) pl.vy = -18; pl.roll = 0.7; sfx("roll"); } };
-function act() {
-  initAudio();
-  if (state === "menu" || (state === "over" && t - overAt > 0.5)) { reset(); state = "play"; panel.classList.add("hide"); return true; }
-  return false;
-}
-addEventListener("keydown", (e) => {
-  const k = e.key.toLowerCase();
-  if (["arrowleft", "arrowright", "arrowup", "arrowdown", " "].includes(k)) e.preventDefault();
-  if (k === "m") { initAudio(); setMute(!mute); return; }
-  if (state !== "play") { act(); return; }
-  if (k === "arrowleft" || k === "a") left();
-  else if (k === "arrowright" || k === "d") right();
-  else if (k === "arrowup" || k === "w" || k === " ") jump();
-  else if (k === "arrowdown" || k === "s") roll();
-});
-let sx = 0, sy = 0, done = true;
-addEventListener("pointerdown", (e) => { sx = e.clientX; sy = e.clientY; done = false; });
-addEventListener("pointermove", (e) => {
-  if (done || state !== "play") return;
-  const dx = e.clientX - sx, dy = e.clientY - sy;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 28) return;
-  done = true;
-  if (Math.abs(dx) > Math.abs(dy)) dx > 0 ? right() : left(); else dy < 0 ? jump() : roll();
-});
-addEventListener("pointerup", () => { if (!done) { if (!act()) jump(); } done = true; });
-
-/* ===== 8. PANEL VA YOZUVLAR ===== */
-const panel = $("panel");
-function showPanel(kind) {
-  panel.classList.remove("hide");
-  panel.innerHTML = kind === "menu"
-    ? `<h1>METRO RUN 3D</h1><p>← → siljish · ↑ sakrash · ↓ yumalash<br>Telefonda: barmoq bilan suring, bosing = sakrash</p>
-       <p>Panduslar orqali poyezd tepasiga chiqing!<br>🧲 magnit · 🚀 uchish · ✨ 2x tanga</p>
-       <div class="go">Boshlash uchun bosing</div><p>Ovoz: M tugmasi yoki 🔊</p>`
-    : `<h1 style="color:#ff6b81">O'yin tugadi</h1><p style="font-size:28px;color:#fff;font-weight:800">${Math.floor(dist / 4)} m · 🪙 ${coins}</p>
-       <p>Rekord: ${best} m</p><div class="go">Qayta boshlash uchun bosing</div>`;
-}
-showPanel("menu");
-
-/* ===== 9. 3D SAHNANI YANGILASH VA CHIZISH ===== */
-function layout() {
-  const w = innerWidth, h = innerHeight, a = w / h;
-  renderer.setSize(w, h); camera.aspect = a; camera.fov = a < 1 ? 72 : 58; camera.updateProjectionMatrix();
-  camZ = clamp(4.6 / (Math.tan(camera.fov * Math.PI / 360) * a), 8, 14);
-}
-addEventListener("resize", layout); layout();
-
-function poseRunner(r, ph, air) {
-  const u = r.userData;
-  u.legL.rotation.x = air ? -0.7 : ph * 0.9; u.legR.rotation.x = air ? 0.5 : -ph * 0.9;
-  u.armL.rotation.x = air ? -2.2 : -ph * 0.8; u.armR.rotation.x = air ? -2.2 : ph * 0.8;
-}
-function sync() {
-  distR = dist * ZS;
-  scrollWorld();
-  const air = pl.y > pl.floor + 0.02, rolling = pl.roll > 0, ph = Math.sin(t * 16);
-  player.position.set(pl.lane * LW, pl.y * HS, 0);
-  player.scale.set(1, rolling ? 0.55 : 1, 1);
-  player.rotation.x = rolling ? -0.5 : 0;
-  player.visible = !(inv > 0 && pw.jet <= 0 && Math.sin(t * 40) > 0);
-  player.userData.flame.visible = pw.jet > 0; player.userData.flame.scale.y = 0.8 + 0.3 * Math.sin(t * 40);
-  poseRunner(player, ph, air && !rolling);
-
-  police.visible = !!stumbleAt && state !== "menu";
-  if (police.visible) {
-    police.position.set(pl.lane * LW - 0.2, 0, 3.4); poseRunner(police, Math.sin(t * 15 + 1), false);
-    dog.userData.legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 18 + i * 1.6) * 0.8; });
-  }
-  for (const o of obs) o.m.position.z = -o.z * ZS;
-  for (const c of cns) {
-    c.m.position.set(c.lane * LW, c.h * HS, -c.z * ZS);
-    if (!c.type) c.m.rotation.y = t * 4; else c.m.position.y += Math.sin(t * 4) * 0.15;
-  }
-  const sh = shake > 0 ? shake * 0.6 : 0;
-  camera.position.set(pl.lane * LW * 0.45 + (Math.random() - 0.5) * sh, 5.2 + pl.y * HS * 0.3 + (Math.random() - 0.5) * sh, camZ);
-  camera.lookAt(pl.lane * LW * 0.3, 1.6 + pl.y * HS * 0.2, -14);
-
-  $("coins").textContent = state === "play" || state === "over" ? "🪙 " + coins : "";
-  $("score").textContent = state === "play" || state === "over" ? Math.floor(dist / 4) + " m" : "";
-  $("pw").textContent = Object.keys(pw).filter((k) => pw[k] > 0).map((k) => PWI[k] + " " + Math.ceil(pw[k])).join("\n");
-  $("pw").style.whiteSpace = "pre";
-  $("police").textContent = stumbleAt && state === "play" ? "🚓 Politsiya orqangizda!" : "";
-  $("flash").style.opacity = flash * 0.6;
-}
-
-let last = performance.now();
-function frame(now) {
-  const dt = Math.min(0.033, (now - last) / 1000); last = now;
-  update(dt);
-  shake = Math.max(0, shake - dt); flash = Math.max(0, flash - dt * 2);
-  sync();
-  renderer.render(scene, camera);
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
-</script>
-</body>
-</html>
+  <div class="modal" id="settingsModal">
+    <div class="card">
+      <h3>Sozlamalar</h3>
+      <div class="row">
+        <span>Ovoz</span>
